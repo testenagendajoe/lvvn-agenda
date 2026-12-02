@@ -21,3 +21,9 @@ jobs:
         with:
           message: "Update LVVN agenda"
           add: "lvvn.ics"
+          
+      - name: Save test result
+        uses: EndBug/add-and-commit@v9
+        with:
+          message: "Save test result"
+          add: "test_resultaat.txt"
