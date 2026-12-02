@@ -1,0 +1,11 @@
+name: Test LVVN agenda
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test
+        run: echo "LVVN agenda test werkt"
