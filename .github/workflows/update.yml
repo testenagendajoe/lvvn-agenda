@@ -1,11 +1,23 @@
-name: Test LVVN agenda
+name: Maak LVVN agenda
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * *"
 
 jobs:
-  test:
+  maak-agenda:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Test
-        run: echo "LVVN agenda test werkt"
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Run agenda script
+        run: python maak_agenda.py
+
+      - name: Save agenda
+        uses: EndBug/add-and-commit@v9
+        with:
+          message: "Update LVVN agenda"
+          add: "lvvn.ics"
