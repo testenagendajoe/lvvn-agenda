@@ -1,19 +1,13 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from pathlib import Path
 import urllib.request
-import xml.etree.ElementTree as ET
-import html
+import json
 
-# Bestand dat Outlook straks kan lezen
 OUTPUT = "lvvn.ics"
 
-# Alleen toekomstige vergaderingen
-vandaag = datetime.now(timezone.utc)
+URL = "https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/Activiteit?$format=json"
 
-# Tweede Kamer Open Data feed (vergaderingen)
-URL = "https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/Activiteiten?$format=xml"
-
-def escape_ics(text):
+def esc(text):
     if not text:
         return ""
     return (
@@ -24,48 +18,44 @@ def escape_ics(text):
         .replace("\n", "\\n")
     )
 
-def datum_ics(value):
-    # eenvoudige omzetting naar ICS-formaat
-    dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    return dt.strftime("%Y%m%dT%H%M%SZ")
-
-print("Gegevens ophalen...")
+print("Tweede Kamer gegevens ophalen...")
 
 with urllib.request.urlopen(URL) as response:
-    data = response.read()
-
-root = ET.fromstring(data)
+    data = json.loads(response.read())
 
 events = []
 
-# Deze versie maakt eerst de agenda-structuur.
-# Daarna verfijnen we de filters op LVVN + Commissiedebat.
-for item in root.iter():
-    titel = None
-    if item.tag.endswith("Title"):
-        titel = item.text
+for item in data.get("value", []):
+    titel = item.get("Titel", "")
+    soort = item.get("Soort", "")
+    
+    if "Commissiedebat" in str(soort) and "LVVN" in str(titel):
+        events.append(item)
 
-    if titel:
-        if "LVVN" in titel or "Landbouw" in titel:
-            events.append(titel)
+print("Gevonden:", len(events))
 
 ics = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//LVVN agenda//ChatGPT//NL",
+    "PRODID:-//LVVN Agenda//NL"
 ]
 
-for i, titel in enumerate(events):
+for i, event in enumerate(events):
+    titel = event.get("Titel", "LVVN")
+    
     ics.extend([
         "BEGIN:VEVENT",
         f"UID:lvvn-{i}@agenda",
-        f"SUMMARY:{escape_ics('LVVN - ' + titel)}",
+        f"SUMMARY:{esc(titel)}",
         f"DTSTAMP:{datetime.utcnow().strftime('%Y%m%dT%H%M%SZ')}",
-        "END:VEVENT",
+        "END:VEVENT"
     ])
 
 ics.append("END:VCALENDAR")
 
-Path(OUTPUT).write_text("\n".join(ics), encoding="utf-8")
+Path(OUTPUT).write_text(
+    "\n".join(ics),
+    encoding="utf-8"
+)
 
-print(f"Klaar: {OUTPUT}")
+print("Agenda gemaakt:", OUTPUT)
